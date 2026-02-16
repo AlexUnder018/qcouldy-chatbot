@@ -14,6 +14,14 @@ engine = create_async_engine(settings.DATABASE_URL, echo=False)
 async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def get_session_context():
+    async with async_session() as session:
+        yield session
+
+
 class Base(DeclarativeBase):
     """Base class for all ORM models."""
 

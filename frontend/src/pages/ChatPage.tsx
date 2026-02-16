@@ -40,13 +40,15 @@ export default function ChatPage() {
             return res.data;
         },
         refetchInterval: (query) => {
-            // Auto-poll if any message is queued/processing
-            const msgs = query.state.data?.messages || [];
-            const hasPending = msgs.some(
+            const data = query.state.data;
+            if (!data?.messages) return false;
+            
+            const hasPending = data.messages.some(
                 (m: Message) => m.status === "queued" || m.status === "processing"
             );
-            return hasPending ? 2000 : false;
+            return hasPending ? 1000 : false;
         },
+        refetchIntervalInBackground: true,
     });
 
     const sendMutation = useMutation({

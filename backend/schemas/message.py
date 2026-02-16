@@ -28,3 +28,4 @@ class SendMessageRequest(BaseModel):
 class SendMessageResponse(BaseModel):
     message_id: UUID
     status: str = "queued"
+

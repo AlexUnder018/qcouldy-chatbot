@@ -38,3 +38,5 @@ app.add_middleware(
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(conversations_router)
+from api.messages import router as messages_router
+app.include_router(messages_router)
