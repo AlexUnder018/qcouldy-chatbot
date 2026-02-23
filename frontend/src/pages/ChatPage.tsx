@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
+import { sendMessageStream } from "@/lib/streaming";
 import type { ConversationDetail, Message, SendMessageResponse } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import {
     RefreshCw,
     Bot,
     User,
+    Zap,
 } from "lucide-react";
 
 function StatusBadge({ status }: { status: Message["status"] }) {
@@ -31,6 +33,9 @@ export default function ChatPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [text, setText] = useState("");
+    const [useStreaming, setUseStreaming] = useState(true); // Enable streaming by default
+    const [isStreaming, setIsStreaming] = useState(false);
+    const [streamingContent, setStreamingContent] = useState("");
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const { data, isLoading, error } = useQuery({
@@ -81,12 +86,51 @@ export default function ChatPage() {
     // Auto-scroll to bottom
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, [data?.messages]);
+    }, [data?.messages, streamingContent]);
 
-    const handleSend = (e: React.FormEvent) => {
+    const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!text.trim()) return;
-        sendMutation.mutate(text.trim());
+        const accessToken = localStorage.getItem("access_token");
+        if (!text.trim() || !id || !accessToken) return;
+
+        const messageText = text.trim();
+        setText("");
+
+        if (useStreaming) {
+            // Streaming mode
+            setIsStreaming(true);
+            setStreamingContent("");
+
+            try {
+                await sendMessageStream(id, messageText, accessToken, {
+                    onMessageId: () => {
+                        // Invalidate to show the user message immediately
+                        queryClient.invalidateQueries({ queryKey: ["conversation", id] });
+                    },
+                    onContent: (chunk) => {
+                        setStreamingContent((prev) => prev + chunk);
+                    },
+                    onDone: () => {
+                        setIsStreaming(false);
+                        setStreamingContent("");
+                        queryClient.invalidateQueries({ queryKey: ["conversation", id] });
+                    },
+                    onError: (error) => {
+                        console.error("Streaming error:", error);
+                        setIsStreaming(false);
+                        setStreamingContent("");
+                        queryClient.invalidateQueries({ queryKey: ["conversation", id] });
+                    },
+                });
+            } catch (error) {
+                console.error("Failed to send streaming message:", error);
+                setIsStreaming(false);
+                setStreamingContent("");
+            }
+        } else {
+            // Regular mode (fallback)
+            sendMutation.mutate(messageText);
+        }
     };
 
     // Find the user message before a failed assistant message for retry
@@ -185,6 +229,25 @@ export default function ChatPage() {
                             )}
                         </div>
                     ))}
+
+                    {/* Streaming message (in progress) */}
+                    {isStreaming && streamingContent && (
+                        <div className="flex gap-3 justify-start">
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mt-1">
+                                <Bot className="h-4 w-4 text-primary animate-pulse" />
+                            </div>
+                            <div className="max-w-[75%] rounded-2xl px-4 py-3 bg-white dark:bg-slate-800 border shadow-sm">
+                                <p className="text-sm whitespace-pre-wrap">{streamingContent}</p>
+                                <div className="mt-2 flex items-center gap-2">
+                                    <Badge variant="secondary">
+                                        <Zap className="h-3 w-3 mr-1" />
+                                        Streaming...
+                                    </Badge>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     <div ref={messagesEndRef} />
                 </div>
             </div>
@@ -193,25 +256,36 @@ export default function ChatPage() {
             <div className="border-t bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm flex-shrink-0">
                 <form
                     onSubmit={handleSend}
-                    className="max-w-3xl mx-auto px-4 py-3 flex gap-2"
+                    className="max-w-3xl mx-auto px-4 py-3"
                 >
-                    <Input
-                        placeholder="Type a message..."
-                        value={text}
-                        onChange={(e) => setText(e.target.value)}
-                        disabled={sendMutation.isPending}
-                        className="flex-1"
-                    />
-                    <Button
-                        type="submit"
-                        disabled={!text.trim() || sendMutation.isPending}
-                    >
-                        {sendMutation.isPending ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                            <Send className="h-4 w-4" />
-                        )}
-                    </Button>
+                    <div className="flex gap-2 items-center">
+                        <Input
+                            placeholder="Type a message..."
+                            value={text}
+                            onChange={(e) => setText(e.target.value)}
+                            disabled={sendMutation.isPending}
+                            className="flex-1"
+                        />
+                        <Button
+                            type="button"
+                            variant={useStreaming ? "default" : "outline"}
+                            size="icon"
+                            onClick={() => setUseStreaming(!useStreaming)}
+                            title={useStreaming ? "Streaming enabled" : "Streaming disabled"}
+                        >
+                            <Zap className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            type="submit"
+                            disabled={!text.trim() || sendMutation.isPending}
+                        >
+                            {sendMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                                <Send className="h-4 w-4" />
+                            )}
+                        </Button>
+                    </div>
                 </form>
             </div>
         </div>
