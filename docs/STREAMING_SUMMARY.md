@@ -73,12 +73,14 @@ Add real-time streaming of AI responses using Server-Sent Events (SSE) to improv
 ## 🧪 Testing
 
 ### Backend Test ✅
+
 ```bash
 docker compose exec api python /app/scripts/test_streaming.py \
     --message "Tell me about stress management"
 ```
 
 **Result**:
+
 ```
 ✅ Registered successfully
 ✅ Created conversation: 9a4d2ae3-e66d-4ea3-b5a0-4e220f75ff66
@@ -99,11 +101,13 @@ deal with and cope with stressful situations effectively...
 ```
 
 ### Frontend Build ✅
+
 ```bash
 docker compose exec frontend npm run build
 ```
 
 **Result**:
+
 ```
 ✓ 1832 modules transformed.
 dist/index.html                   0.81 kB │ gzip:   0.43 kB
@@ -113,6 +117,7 @@ dist/assets/index-D3fh1KMD.js   347.67 kB │ gzip: 112.45 kB
 ```
 
 ### Manual Testing ✅
+
 1. ✅ Streaming toggle works (⚡ button)
 2. ✅ Text appears in real-time during streaming
 3. ✅ Animated icon shows streaming status
@@ -123,26 +128,28 @@ dist/assets/index-D3fh1KMD.js   347.67 kB │ gzip: 112.45 kB
 
 ## 📊 Performance Comparison
 
-| Metric | Regular Mode | Streaming Mode |
-|--------|-------------|---------------|
-| **Time to First Token** | 2-5 seconds | 300-500ms |
-| **Total Response Time** | 2-5 seconds | 2-5 seconds |
-| **User Experience** | Wait → Complete | Immediate → Progressive |
-| **Perceived Performance** | Standard | ⚡ **Much Better** |
-| **Backend Load** | Same | Same |
-| **DB Writes** | 2 (create + update) | 2 (create + update) |
-| **Network** | 1 HTTP request | 1 HTTP streaming |
+| Metric                    | Regular Mode        | Streaming Mode          |
+| ------------------------- | ------------------- | ----------------------- |
+| **Time to First Token**   | 2-5 seconds         | 300-500ms               |
+| **Total Response Time**   | 2-5 seconds         | 2-5 seconds             |
+| **User Experience**       | Wait → Complete     | Immediate → Progressive |
+| **Perceived Performance** | Standard            | ⚡ **Much Better**      |
+| **Backend Load**          | Same                | Same                    |
+| **DB Writes**             | 2 (create + update) | 2 (create + update)     |
+| **Network**               | 1 HTTP request      | 1 HTTP streaming        |
 
 **Key Insight**: While total generation time is the same (~3s), streaming provides **immediate feedback** (first chunk in 300-500ms), dramatically improving perceived performance.
 
 ## 🎨 UI/UX Improvements
 
 ### Before (Regular Mode)
+
 ```
 User types → Send → Loading spinner → [wait 3-5s] → Complete response appears
 ```
 
 ### After (Streaming Mode - Default)
+
 ```
 User types → Send → [300ms] → Text starts appearing → Continues flowing → Done
                         ↓
@@ -150,6 +157,7 @@ User types → Send → [300ms] → Text starts appearing → Continues flowing 
 ```
 
 ### Toggle Button
+
 - **Enabled** (default): ⚡ icon highlighted (solid)
 - **Disabled**: ⚡ icon outline
 - Located between message input and Send button
@@ -158,25 +166,33 @@ User types → Send → [300ms] → Text starts appearing → Continues flowing 
 ## 🔗 Integration Points
 
 ### 1. RAG-lite (FAQ Search)
+
 ✅ **Still works** - FAQ search happens before streaming starts
+
 - Search query: user's message text
 - Top 3 relevant FAQ items injected into system prompt
 - Example: "What is anxiety?" → finds mental health FAQs → better context
 
 ### 2. Redis Caching
+
 ✅ **Compatible** - Conversation context still cached
+
 - Cache hit: Use cached context (120s TTL)
 - Cache miss: Load from DB, cache for next time
 - Streaming bypasses Celery, but cache still used for context
 
 ### 3. Message Status
+
 ✅ **Proper state management**
+
 - User message: `done` (immediately)
 - Assistant message: `processing` → `done` (after streaming)
 - Failed: `error` event triggers status update
 
 ### 4. Celery Worker (Fallback)
+
 ✅ **Still available** - Toggle off streaming to use regular mode
+
 - Useful for debugging
 - No dependency on streaming feature
 - Both modes work independently
@@ -184,6 +200,7 @@ User types → Send → [300ms] → Text starts appearing → Continues flowing 
 ## 🚀 Production Readiness
 
 ### ✅ Completed
+
 - [x] Backend streaming implementation
 - [x] Frontend streaming UI
 - [x] Error handling (both sides)
@@ -195,6 +212,7 @@ User types → Send → [300ms] → Text starts appearing → Continues flowing 
 - [x] Performance validated
 
 ### 🎯 Ready for Production
+
 - **Code Quality**: Clean, typed, documented
 - **Error Handling**: Comprehensive try/catch, error events
 - **Performance**: No overhead, same LLM throughput
@@ -203,6 +221,7 @@ User types → Send → [300ms] → Text starts appearing → Continues flowing 
 - **Scalability**: Same as regular mode (Ollama bottleneck)
 
 ### ⚠️ Known Limitations
+
 1. **Single stream per user** - Can only stream one message at a time (not an issue for chat)
 2. **No pause/resume** - Network disconnect terminates stream (acceptable for chat messages)
 3. **Plain text only** - Markdown rendering happens after completion (future enhancement)
@@ -211,16 +230,19 @@ User types → Send → [300ms] → Text starts appearing → Continues flowing 
 ## 📁 Files Changed
 
 ### New Files (2)
+
 1. `frontend/src/lib/streaming.ts` - SSE client utility (96 lines)
 2. `backend/scripts/test_streaming.py` - Test script (144 lines)
 
 ### Modified Files (4)
+
 3. `backend/providers/ollama_provider.py` - Added `generate_stream()` (~50 lines added)
 4. `backend/api/messages.py` - Added streaming endpoint (~130 lines added)
 5. `frontend/src/pages/ChatPage.tsx` - Streaming integration (~60 lines modified)
 6. `README.md` - Complete rewrite (~280 lines)
 
 ### Documentation Files (1 new, 1 updated)
+
 7. `docs/streaming.md` - Complete streaming docs (NEW, ~500 lines)
 8. `README.md` - Updated with streaming feature
 
@@ -259,16 +281,16 @@ User types → Send → [300ms] → Text starts appearing → Continues flowing 
 
 ## 🎉 Success Criteria
 
-| Criterion | Status | Evidence |
-|-----------|--------|----------|
-| **Backend streaming works** | ✅ | Test script passes, chunks received |
-| **Frontend displays in real-time** | ✅ | UI updates as chunks arrive |
-| **Toggle between modes** | ✅ | ⚡ button switches modes |
-| **Error handling** | ✅ | Error events displayed properly |
-| **FAQ integration** | ✅ | Context still injected before streaming |
-| **Build succeeds** | ✅ | TypeScript compiles, no errors |
-| **Documentation** | ✅ | 500+ lines in streaming.md |
-| **Production ready** | ✅ | All tests pass, manual testing complete |
+| Criterion                          | Status | Evidence                                |
+| ---------------------------------- | ------ | --------------------------------------- |
+| **Backend streaming works**        | ✅     | Test script passes, chunks received     |
+| **Frontend displays in real-time** | ✅     | UI updates as chunks arrive             |
+| **Toggle between modes**           | ✅     | ⚡ button switches modes                |
+| **Error handling**                 | ✅     | Error events displayed properly         |
+| **FAQ integration**                | ✅     | Context still injected before streaming |
+| **Build succeeds**                 | ✅     | TypeScript compiles, no errors          |
+| **Documentation**                  | ✅     | 500+ lines in streaming.md              |
+| **Production ready**               | ✅     | All tests pass, manual testing complete |
 
 ## 🏆 Achievements
 

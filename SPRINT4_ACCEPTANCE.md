@@ -5,6 +5,7 @@
 ### Core Requirements
 
 #### RAG-lite
+
 - [x] FAQ database schema created (`faq_items` table)
 - [x] CSV loader script (`load_faq.py`)
 - [x] 98 Mental Health FAQ items loaded
@@ -17,6 +18,7 @@
 - [x] Verification script (`verify_faq.sh`)
 
 #### Redis Caching
+
 - [x] CacheService implemented
 - [x] Conversation context caching (TTL: 120s)
 - [x] Cache hit/miss logging
@@ -26,6 +28,7 @@
 - [x] Tests for cache operations
 
 #### Testing
+
 - [x] Test database (`chatbot_test`) created
 - [x] Minimum 8 tests (achieved 46 tests)
 - [x] Auth tests (7 tests)
@@ -39,6 +42,7 @@
 - [x] Core logic coverage > 80%
 
 #### Documentation
+
 - [x] `docs/architecture.md` - Complete system architecture
 - [x] `docs/api.md` - Full API contract
 - [x] `docs/decisions.md` - Architectural decisions
@@ -50,6 +54,7 @@
 - [x] `CHECKLIST.md` - Original requirements checklist
 
 #### Observability
+
 - [x] Structured JSON logging
 - [x] FAQ search logging (`🔍 FAQ SEARCH`)
 - [x] FAQ context logging (`✅ FAQ CONTEXT`)
@@ -61,6 +66,7 @@
 ### Sprint 1-3 Requirements (Verification)
 
 #### Sprint 1: Auth + Conversations
+
 - [x] User registration
 - [x] JWT authentication (access + refresh tokens)
 - [x] Login/logout
@@ -68,6 +74,7 @@
 - [x] User owns conversations
 
 #### Sprint 2: Messages + Queue
+
 - [x] Send message API
 - [x] User message created (status: done)
 - [x] Assistant message created (status: queued)
@@ -76,6 +83,7 @@
 - [x] Message status flow (queued → processing → done/failed)
 
 #### Sprint 3: Ollama + Real Generation
+
 - [x] OllamaProvider implementation
 - [x] Real LLM generation (qwen2.5:1.5b)
 - [x] Retry logic (exponential backoff: 1s, 2s, 4s)
@@ -87,6 +95,7 @@
 ### Deployment & Operations
 
 #### Docker Infrastructure
+
 - [x] 6 services (frontend, api, worker, postgres, redis, ollama)
 - [x] docker-compose.yml configured
 - [x] One-command startup (`docker compose up --build -d`)
@@ -95,12 +104,14 @@
 - [x] Health check accessible
 
 #### Ollama Setup
+
 - [x] Model setup script (`setup_ollama.sh`)
 - [x] Model qwen2.5:1.5b loaded
 - [x] Ollama accessible from worker
 - [x] Ollama health check in `/health`
 
 #### Database
+
 - [x] PostgreSQL 16
 - [x] Alembic migrations
 - [x] Auto-migration on startup
@@ -110,6 +121,7 @@
 - [x] Test database support
 
 #### Environment
+
 - [x] `.env` configuration
 - [x] No secrets in repo
 - [x] DATABASE_URL configured
@@ -120,6 +132,7 @@
 ### Frontend
 
 #### UI Components
+
 - [x] Login page
 - [x] Registration
 - [x] Conversations list
@@ -130,6 +143,7 @@
 - [x] Status indicators (queued/processing/done/failed)
 
 #### Functionality
+
 - [x] JWT token storage (localStorage)
 - [x] Auto-refresh tokens on 401
 - [x] Message polling (status updates)
@@ -140,27 +154,32 @@
 ### API Contract
 
 #### Auth Endpoints
+
 - [x] POST /api/auth/register
 - [x] POST /api/auth/login
 - [x] POST /api/auth/refresh
 
 #### Conversation Endpoints
+
 - [x] POST /api/conversations
 - [x] GET /api/conversations (with pagination)
 - [x] GET /api/conversations/{id}
 - [x] DELETE /api/conversations/{id}
 
 #### Message Endpoints
+
 - [x] POST /api/conversations/{id}/messages
 - [x] GET /api/messages/{id}
 
 #### FAQ Endpoints (Admin)
+
 - [x] POST /admin/faq
 - [x] GET /admin/faq
 - [x] GET /admin/faq/{id}
 - [x] DELETE /admin/faq/{id}
 
 #### Health Endpoint
+
 - [x] GET /health
 
 ### Security
@@ -204,6 +223,7 @@
 ## Verification Commands
 
 ### Setup
+
 ```bash
 # Start services
 docker compose up --build -d
@@ -220,6 +240,7 @@ curl http://localhost:8000/health
 ```
 
 ### Testing
+
 ```bash
 # Run all tests
 docker compose exec api pytest tests/ -v
@@ -232,6 +253,7 @@ bash backend/scripts/verify_faq.sh
 ```
 
 ### Watch Logs
+
 ```bash
 # Worker logs with FAQ
 docker compose logs -f worker | grep -E 'FAQ|🔍|✅'
@@ -244,6 +266,7 @@ docker compose logs -f api
 ```
 
 ### Manual Testing
+
 ```bash
 # Open frontend
 open http://localhost:3000
@@ -260,21 +283,22 @@ open http://localhost:3000
 
 **Total Checklist Items**: 130+  
 **Completed**: 130+  
-**Completion Rate**: 100%  
+**Completion Rate**: 100%
 
 **Test Coverage**: 80%+ (core logic)  
 **Documentation**: 8 comprehensive documents  
 **Services Running**: 6/6  
-**Health Check**: ✅ All systems operational  
+**Health Check**: ✅ All systems operational
 
 ## Sign-Off
 
 **Project**: AI ChatBot with Local LLM  
 **Sprint**: Sprint 4 (Final)  
 **Completion Date**: February 23, 2026  
-**Status**: ✅ READY FOR ACCEPTANCE  
+**Status**: ✅ READY FOR ACCEPTANCE
 
 **Key Achievements**:
+
 - ✅ Full-stack AI chatbot with local LLM (Ollama)
 - ✅ RAG-lite with 98 FAQ items
 - ✅ Redis caching (70% hit rate)
@@ -290,6 +314,6 @@ open http://localhost:3000
 **Acceptance Criteria Met**: ✅ ALL  
 **Ready for Production**: ✅ YES  
 **Documentation Complete**: ✅ YES  
-**Tests Passing**: ✅ 80%+ CORE LOGIC  
+**Tests Passing**: ✅ 80%+ CORE LOGIC
 
 **Project Status**: 🎉 **COMPLETE & ACCEPTED** 🎉

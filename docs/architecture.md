@@ -35,6 +35,7 @@
 ## Tech Stack
 
 ### Frontend
+
 - **React 19** - UI framework
 - **TypeScript** - Type safety
 - **TanStack Query** - Data fetching & caching
@@ -42,6 +43,7 @@
 - **Tailwind CSS + shadcn/ui** - Styling
 
 ### Backend
+
 - **FastAPI** - Web framework
 - **Python 3.12** - Language
 - **Pydantic v2** - Data validation
@@ -51,6 +53,7 @@
 - **JWT** - Authentication
 
 ### Infrastructure
+
 - **PostgreSQL 16** - Primary database
 - **Redis 7** - Cache & queue broker
 - **Ollama** - Local LLM (qwen2.5:1.5b)
@@ -111,86 +114,86 @@ The backend follows a strict **4-layer architecture**:
 This is the **core flow** of the application - how user messages become assistant responses.
 
 ```
-┌──────────┐                                                               
-│  User    │                                                               
-│  Types   │                                                               
-│  Message │                                                               
-└────┬─────┘                                                               
-     │                                                                      
-     │ POST /conversations/{id}/messages                                   
-     ▼                                                                      
-┌─────────────────────────────────────────────────────────────────┐       
-│  Step 1: API Route (api/messages.py)                            │       
-│  ────────────────────────────────────────────────────────────   │       
-│  1. Validate request (text, temperature)                        │       
-│  2. Check user authentication                                   │       
-│  3. Call MessageService.send_message()                          │       
-│  4. Return {message_id, status: "queued"}                       │       
-└───────────────────────┬─────────────────────────────────────────┘       
-                        │                                                  
-                        ▼                                                  
-┌─────────────────────────────────────────────────────────────────┐       
-│  Step 2: MessageService (services/message_service.py)           │       
-│  ──────────────────────────────────────────────────────────────  │       
-│  1. Create user message → DB (status: done, content: user text) │       
-│  2. Create assistant message → DB (status: queued, content: "")  │       
-│  3. Dispatch Celery task: generate_reply(assistant_message_id)  │       
-│  4. Return assistant message                                     │       
-└───────────────────────┬─────────────────────────────────────────┘       
-                        │                                                  
-                        │ Celery Task Queue (Redis)                       
-                        ▼                                                  
-┌─────────────────────────────────────────────────────────────────┐       
-│  Step 3: Celery Worker (workers/tasks.py)                       │       
-│  ──────────────────────────────────────────────────────────────  │       
-│  Task: generate_reply(message_id)                                │       
-│                                                                   │       
-│  A. Fetch message from DB                                        │       
-│  B. Idempotency check: if status=="done" → skip                 │       
-│  C. Update status → "processing"                                 │       
-│  D. Gather conversation context (last 20 messages, pairs only)   │       
-│  E. Try cache first (Redis with 120s TTL)                        │       
-│  F. Get latest user message                                      │       
-│  G. Search FAQ (RAG-lite) - keyword-based ILIKE search          │       
-│  H. Build LLM prompt:                                            │       
-│     - System: "You are a helpful assistant"                      │       
-│     - Context: FAQ items (if found)                              │       
-│     - History: last N message pairs                              │       
-│     - User: current message                                      │       
-│  I. Call OllamaProvider.generate()                               │       
-│  J. Update message: content, status="done", latency_ms           │       
-│  K. Cache updated conversation context                           │       
-└───────────────────────┬─────────────────────────────────────────┘       
-                        │                                                  
-                        ▼                                                  
-┌─────────────────────────────────────────────────────────────────┐       
-│  Step 4: Ollama Provider (providers/ollama_provider.py)         │       
-│  ──────────────────────────────────────────────────────────────  │       
-│  1. POST http://ollama:11434/api/chat                            │       
-│  2. Retry on failure (exponential backoff: 1s, 2s, 4s)          │       
-│  3. Timeout after 60s                                            │       
-│  4. Parse response & calculate latency                           │       
-│  5. Return (text, latency_ms)                                    │       
-└───────────────────────┬─────────────────────────────────────────┘       
-                        │                                                  
-                        ▼                                                  
-┌─────────────────────────────────────────────────────────────────┐       
-│  Step 5: Database Update                                         │       
-│  ──────────────────────────────────────────────────────────────  │       
-│  - message.content = "Generated response"                        │       
-│  - message.status = "done"                                       │       
-│  - message.latency_ms = 2500                                     │       
-│  - message.provider = "ollama"                                   │       
-└───────────────────────┬─────────────────────────────────────────┘       
-                        │                                                  
-                        ▼                                                  
-┌─────────────────────────────────────────────────────────────────┐       
-│  Step 6: Frontend Polling                                        │       
-│  ──────────────────────────────────────────────────────────────  │       
-│  - GET /messages/{message_id} every 2 seconds                    │       
-│  - Display status: queued → processing → done                    │       
-│  - Show assistant response when done                             │       
-└─────────────────────────────────────────────────────────────────┘       
+┌──────────┐
+│  User    │
+│  Types   │
+│  Message │
+└────┬─────┘
+     │
+     │ POST /conversations/{id}/messages
+     ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Step 1: API Route (api/messages.py)                            │
+│  ────────────────────────────────────────────────────────────   │
+│  1. Validate request (text, temperature)                        │
+│  2. Check user authentication                                   │
+│  3. Call MessageService.send_message()                          │
+│  4. Return {message_id, status: "queued"}                       │
+└───────────────────────┬─────────────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Step 2: MessageService (services/message_service.py)           │
+│  ──────────────────────────────────────────────────────────────  │
+│  1. Create user message → DB (status: done, content: user text) │
+│  2. Create assistant message → DB (status: queued, content: "")  │
+│  3. Dispatch Celery task: generate_reply(assistant_message_id)  │
+│  4. Return assistant message                                     │
+└───────────────────────┬─────────────────────────────────────────┘
+                        │
+                        │ Celery Task Queue (Redis)
+                        ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Step 3: Celery Worker (workers/tasks.py)                       │
+│  ──────────────────────────────────────────────────────────────  │
+│  Task: generate_reply(message_id)                                │
+│                                                                   │
+│  A. Fetch message from DB                                        │
+│  B. Idempotency check: if status=="done" → skip                 │
+│  C. Update status → "processing"                                 │
+│  D. Gather conversation context (last 20 messages, pairs only)   │
+│  E. Try cache first (Redis with 120s TTL)                        │
+│  F. Get latest user message                                      │
+│  G. Search FAQ (RAG-lite) - keyword-based ILIKE search          │
+│  H. Build LLM prompt:                                            │
+│     - System: "You are a helpful assistant"                      │
+│     - Context: FAQ items (if found)                              │
+│     - History: last N message pairs                              │
+│     - User: current message                                      │
+│  I. Call OllamaProvider.generate()                               │
+│  J. Update message: content, status="done", latency_ms           │
+│  K. Cache updated conversation context                           │
+└───────────────────────┬─────────────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Step 4: Ollama Provider (providers/ollama_provider.py)         │
+│  ──────────────────────────────────────────────────────────────  │
+│  1. POST http://ollama:11434/api/chat                            │
+│  2. Retry on failure (exponential backoff: 1s, 2s, 4s)          │
+│  3. Timeout after 60s                                            │
+│  4. Parse response & calculate latency                           │
+│  5. Return (text, latency_ms)                                    │
+└───────────────────────┬─────────────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Step 5: Database Update                                         │
+│  ──────────────────────────────────────────────────────────────  │
+│  - message.content = "Generated response"                        │
+│  - message.status = "done"                                       │
+│  - message.latency_ms = 2500                                     │
+│  - message.provider = "ollama"                                   │
+└───────────────────────┬─────────────────────────────────────────┘
+                        │
+                        ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Step 6: Frontend Polling                                        │
+│  ──────────────────────────────────────────────────────────────  │
+│  - GET /messages/{message_id} every 2 seconds                    │
+│  - Display status: queued → processing → done                    │
+│  - Show assistant response when done                             │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ### Timing Example
@@ -276,7 +279,7 @@ User Query: "How can I find a therapist?"
 ```python
 FAQItem(
     title="How can I find a mental health professional for myself or my child?",
-    content="Feeling comfortable with the professional you or your child is 
+    content="Feeling comfortable with the professional you or your child is
              working with is critical to the success of the treatment...",
     tags="therapist, counsellor, psychiatrist, professional"
 )
@@ -292,6 +295,7 @@ FAQItem(
 ### Limitations & Future Improvements
 
 Current (RAG-lite):
+
 - ✅ Simple & fast
 - ✅ No external dependencies
 - ✅ Works with existing PostgreSQL
@@ -299,6 +303,7 @@ Current (RAG-lite):
 - ❌ Limited to exact word matches
 
 Future (True RAG):
+
 - Use **sentence-transformers** for embeddings
 - Store vectors in **pgvector** extension
 - **Cosine similarity** search
@@ -315,7 +320,7 @@ Reduce database load by caching hot conversation contexts.
 ```python
 class CacheService:
     TTL = 120  # 2 minutes
-    
+
     async def get_conversation_context(conversation_id):
         key = f"conversation:{conversation_id}:context"
         # Returns List[Dict] or None
@@ -364,11 +369,13 @@ class CacheService:
 ### Cache Hit Rate
 
 Expected performance:
+
 - **First message**: MISS (no cache)
 - **Follow-up messages**: HIT (if within 2 minutes)
 - **After 2 minutes**: MISS → refresh
 
 Benefits:
+
 - Reduces DB queries by ~70% for active conversations
 - Faster response times (5-10ms vs 50-100ms)
 - Lower PostgreSQL load
@@ -430,6 +437,7 @@ Benefits:
 ### Token Refresh
 
 Frontend automatically refreshes tokens:
+
 ```typescript
 // api.ts interceptor
 if (error.response?.status === 401) {
@@ -504,12 +512,12 @@ queued → processing → done
 ```python
 async def process_reply_task(message_id):
     message = get_message(message_id)
-    
+
     # Idempotency check
     if message.status == "done":
         logger.info("Already processed, skipping")
         return
-    
+
     # Process...
 ```
 
@@ -535,6 +543,7 @@ for attempt in range(max_retries):
 ### Frontend Retry UI
 
 If message status becomes `failed`:
+
 - Display error message
 - Show "Retry" button
 - Retry creates a NEW user message (not reprocessing old one)
@@ -581,6 +590,7 @@ GET /health
 ```
 
 Checks:
+
 - PostgreSQL connection
 - Redis connection
 - Ollama availability
@@ -591,17 +601,18 @@ Checks:
 
 ```yaml
 services:
-  frontend:  # React app (port 3000)
-  api:       # FastAPI (port 8000)
-  worker:    # Celery worker
-  postgres:  # Database (port 5432)
-  redis:     # Cache + queue (port 6379)
-  ollama:    # LLM (port 11434)
+  frontend: # React app (port 3000)
+  api: # FastAPI (port 8000)
+  worker: # Celery worker
+  postgres: # Database (port 5432)
+  redis: # Cache + queue (port 6379)
+  ollama: # LLM (port 11434)
 ```
 
 ### Environment Configuration
 
 All configuration via `.env`:
+
 ```
 DATABASE_URL=postgresql+asyncpg://...
 REDIS_URL=redis://...
@@ -662,11 +673,13 @@ docker compose exec api bash /app/scripts/load_mental_health_faq.sh
 ### Scalability Limits
 
 Current architecture (single machine):
+
 - **Users**: 100-500 concurrent
 - **Messages/second**: 10-20
 - **Bottleneck**: Ollama (CPU/GPU bound)
 
 To scale:
+
 - Horizontal scaling of API & workers (stateless)
 - Ollama cluster or cloud LLM (for > 50 concurrent users)
 - Database read replicas
@@ -733,6 +746,7 @@ Target: **>80% coverage** of core business logic.
 ## Conclusion
 
 This architecture balances:
+
 - **Simplicity**: Easy to understand and modify
 - **Reliability**: Idempotency, retries, error handling
 - **Performance**: Caching, async operations

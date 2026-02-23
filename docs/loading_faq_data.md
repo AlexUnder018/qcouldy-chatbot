@@ -49,7 +49,7 @@ services:
     volumes:
       - ./backend:/app
       - ./backend/alembic:/app/alembic
-      - ./Mental_Health_FAQ.csv:/app/data/Mental_Health_FAQ.csv  # Add this line
+      - ./Mental_Health_FAQ.csv:/app/data/Mental_Health_FAQ.csv # Add this line
 ```
 
 2. Copy CSV to project root and restart:
@@ -71,6 +71,7 @@ docker compose exec api bash /app/scripts/load_mental_health_faq.sh /app/data/Me
 ### 1. CSV Format
 
 The script expects a CSV with these columns:
+
 - `Question_ID` - Ignored (we use auto-generated UUIDs)
 - `Questions` - Mapped to FAQ `title` field
 - `Answers` - Mapped to FAQ `content` field
@@ -78,6 +79,7 @@ The script expects a CSV with these columns:
 ### 2. Tag Extraction
 
 The script automatically extracts tags from questions by matching common mental health keywords:
+
 - mental health, mental illness, depression, anxiety
 - medication, therapy, treatment, support, symptoms
 - counsellor, psychologist, psychiatrist, doctor
@@ -86,6 +88,7 @@ The script automatically extracts tags from questions by matching common mental 
 ### 3. Duplicate Handling
 
 If FAQ items already exist in the database, the script will prompt you to either:
+
 - Delete existing items and reload (answer `yes`)
 - Keep existing items and exit (answer `no`)
 
@@ -155,16 +158,17 @@ The FAQ system follows this flow:
    - Returns top 3 most relevant FAQ items
 
 3. **Build LLM prompt**:
+
    ```
    System: You are a helpful assistant...
-   
+
    [If FAQ items found:]
    Here is relevant information from our knowledge base:
    1. [FAQ title]
       [FAQ content]
-   
+
    [Conversation history...]
-   
+
    User: [Current message]
    ```
 
@@ -185,7 +189,7 @@ from sqlalchemy.dialects.postgresql import TSVECTOR
 
 class FAQItem(Base):
     # ... existing fields ...
-    
+
     search_vector: Mapped[str] = mapped_column(TSVECTOR, nullable=True)
 
 # Add index
@@ -206,6 +210,7 @@ For semantic search using embeddings:
 ## Troubleshooting
 
 ### CSV not found
+
 ```bash
 # Check the file location
 docker compose exec api ls -la /app/ | grep Mental
@@ -215,6 +220,7 @@ docker cp ~/Downloads/Mental_Health_FAQ.csv chatbot-api-1:/app/Mental_Health_FAQ
 ```
 
 ### Database connection error
+
 ```bash
 # Check database is running
 docker compose ps postgres
@@ -227,6 +233,7 @@ docker compose restart postgres api
 ```
 
 ### FAQ not being used in responses
+
 ```bash
 # Verify FAQ items exist
 docker compose exec api python -c "

@@ -44,12 +44,12 @@ Frontend                 API                      Ollama
 
 ```python
 async def generate_stream(
-    self, 
+    self,
     messages: list[dict[str, str]]
 ) -> AsyncGenerator[str, None]:
     """
     Stream AI response chunks as they're generated.
-    
+
     Yields:
         str: Content chunks from the LLM
     """
@@ -60,27 +60,28 @@ async def generate_stream(
         "stream": True,  # Enable streaming
         "options": {"temperature": 0.7}
     }
-    
+
     async with httpx.AsyncClient(timeout=30.0) as client:
         async with client.stream("POST", url, json=payload) as response:
             response.raise_for_status()
-            
+
             async for line in response.aiter_lines():
                 if not line:
                     continue
-                
+
                 data = json.loads(line)
-                
+
                 # Check if streaming is complete
                 if data.get("done", False):
                     break
-                
+
                 # Yield content chunk
                 if "message" in data and "content" in data["message"]:
                     yield data["message"]["content"]
 ```
 
 **Key Features**:
+
 - Uses `httpx.stream()` for async HTTP streaming
 - Parses JSON lines as they arrive
 - Yields content chunks immediately
@@ -101,66 +102,66 @@ async def send_message_stream(
 ):
     """
     Send a message and stream the AI response in real-time using SSE.
-    
+
     SSE Event Types:
     - message_id: UUID of the assistant message
     - content: Text chunk from the LLM
     - done: Streaming complete (includes latency_ms)
     - error: Error occurred during streaming
     """
-    
+
     async def event_stream():
         try:
             start_time = time.time()
-            
+
             # 1. Create user message (done) and assistant message (empty)
             user_message = Message(...)
             assistant_message = Message(content="", status="processing")
             db.add_all([user_message, assistant_message])
             await db.commit()
-            
+
             # 2. Send message_id event
             yield f"data: {json.dumps({'type': 'message_id', 'message_id': str(assistant_message.id)})}\n\n"
-            
+
             # 3. Get conversation context (last 20 messages)
             context = await get_conversation_context(db, conversation_id)
-            
+
             # 4. Search FAQ for relevant context
             faq_items = await FAQService.search_relevant(db, body.text, limit=3)
             faq_context = FAQService.format_context(faq_items)
-            
+
             # 5. Build LLM messages with FAQ context
             system_prompt = "You are a helpful AI assistant."
             if faq_context:
                 system_prompt += f"\n\n{faq_context}"
-            
+
             llm_messages = [{"role": "system", "content": system_prompt}]
             llm_messages.extend(context)
             llm_messages.append({"role": "user", "content": body.text})
-            
+
             # 6. Stream from Ollama
             provider = OllamaProvider()
             full_response = ""
-            
+
             async for chunk in provider.generate_stream(llm_messages):
                 full_response += chunk
                 # Send content event
                 yield f"data: {json.dumps({'type': 'content', 'content': chunk})}\n\n"
-            
+
             # 7. Update message in DB
             latency_ms = int((time.time() - start_time) * 1000)
             assistant_message.content = full_response
             assistant_message.status = "done"
             assistant_message.latency_ms = latency_ms
             await db.commit()
-            
+
             # 8. Send done event
             yield f"data: {json.dumps({'type': 'done', 'latency_ms': latency_ms})}\n\n"
-            
+
         except Exception as e:
             logger.error(f"Streaming error: {e}")
             yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
-    
+
     return StreamingResponse(
         event_stream(),
         media_type="text/event-stream",
@@ -173,6 +174,7 @@ async def send_message_stream(
 ```
 
 **Key Features**:
+
 - Creates messages in DB before streaming
 - Integrates FAQ search (RAG-lite)
 - Streams chunks as they arrive from Ollama
@@ -191,23 +193,26 @@ data: {"type": "event_type", ...other_fields}\n\n
 **Event Types**:
 
 1. **message_id** - Sent first, contains the assistant message UUID
+
    ```json
-   {"type": "message_id", "message_id": "uuid-here"}
+   { "type": "message_id", "message_id": "uuid-here" }
    ```
 
 2. **content** - Text chunk from the LLM (sent multiple times)
+
    ```json
-   {"type": "content", "content": "chunk of text"}
+   { "type": "content", "content": "chunk of text" }
    ```
 
 3. **done** - Streaming complete, includes latency
+
    ```json
-   {"type": "done", "latency_ms": 1234}
+   { "type": "done", "latency_ms": 1234 }
    ```
 
 4. **error** - Error occurred during streaming
    ```json
-   {"type": "error", "message": "error description"}
+   { "type": "error", "message": "error description" }
    ```
 
 ## Frontend Implementation
@@ -218,88 +223,89 @@ data: {"type": "event_type", ...other_fields}\n\n
 
 ```typescript
 export interface StreamEvent {
-    type: "message_id" | "content" | "done" | "error";
-    message_id?: string;
-    content?: string;
-    latency_ms?: number;
-    message?: string;
+  type: "message_id" | "content" | "done" | "error";
+  message_id?: string;
+  content?: string;
+  latency_ms?: number;
+  message?: string;
 }
 
 export interface StreamCallbacks {
-    onMessageId?: (messageId: string) => void;
-    onContent?: (chunk: string) => void;
-    onDone?: (latencyMs?: number) => void;
-    onError?: (error: string) => void;
+  onMessageId?: (messageId: string) => void;
+  onContent?: (chunk: string) => void;
+  onDone?: (latencyMs?: number) => void;
+  onError?: (error: string) => void;
 }
 
 export async function sendMessageStream(
-    conversationId: string,
-    text: string,
-    accessToken: string,
-    callbacks: StreamCallbacks
+  conversationId: string,
+  text: string,
+  accessToken: string,
+  callbacks: StreamCallbacks,
 ): Promise<void> {
-    const response = await fetch(
-        `http://localhost:8000/conversations/${conversationId}/messages/stream`,
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({ text }),
+  const response = await fetch(
+    `http://localhost:8000/conversations/${conversationId}/messages/stream`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ text }),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) {
+    throw new Error("No response body");
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+
+        const dataStr = line.slice(6); // Remove "data: "
+        const event: StreamEvent = JSON.parse(dataStr);
+
+        switch (event.type) {
+          case "message_id":
+            callbacks.onMessageId?.(event.message_id!);
+            break;
+          case "content":
+            callbacks.onContent?.(event.content!);
+            break;
+          case "done":
+            callbacks.onDone?.(event.latency_ms);
+            break;
+          case "error":
+            callbacks.onError?.(event.message || "Unknown error");
+            break;
         }
-    );
-
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+      }
     }
-
-    const reader = response.body?.getReader();
-    if (!reader) {
-        throw new Error("No response body");
-    }
-
-    const decoder = new TextDecoder();
-    let buffer = "";
-
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-
-            for (const line of lines) {
-                if (!line.startsWith("data: ")) continue;
-
-                const dataStr = line.slice(6); // Remove "data: "
-                const event: StreamEvent = JSON.parse(dataStr);
-
-                switch (event.type) {
-                    case "message_id":
-                        callbacks.onMessageId?.(event.message_id!);
-                        break;
-                    case "content":
-                        callbacks.onContent?.(event.content!);
-                        break;
-                    case "done":
-                        callbacks.onDone?.(event.latency_ms);
-                        break;
-                    case "error":
-                        callbacks.onError?.(event.message || "Unknown error");
-                        break;
-                }
-            }
-        }
-    } finally {
-        reader.releaseLock();
-    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 ```
 
 **Key Features**:
+
 - Uses Fetch API with `ReadableStream`
 - Parses SSE format: `data: {...}\n\n`
 - Callback-based API for each event type
@@ -381,6 +387,7 @@ const handleSend = async (e: React.FormEvent) => {
 ```
 
 **Key Features**:
+
 - Toggle between streaming and regular mode
 - Accumulates chunks in `streamingContent` state
 - Shows streaming message with animated icon
@@ -390,15 +397,16 @@ const handleSend = async (e: React.FormEvent) => {
 ### 3. UI Controls
 
 **Streaming Toggle Button**:
+
 ```tsx
 <Button
-    type="button"
-    variant={useStreaming ? "default" : "outline"}
-    size="icon"
-    onClick={() => setUseStreaming(!useStreaming)}
-    title={useStreaming ? "Streaming enabled" : "Streaming disabled"}
+  type="button"
+  variant={useStreaming ? "default" : "outline"}
+  size="icon"
+  onClick={() => setUseStreaming(!useStreaming)}
+  title={useStreaming ? "Streaming enabled" : "Streaming disabled"}
 >
-    <Zap className="h-4 w-4" />
+  <Zap className="h-4 w-4" />
 </Button>
 ```
 
@@ -427,6 +435,7 @@ docker compose exec api python /app/scripts/test_streaming.py \
 ```
 
 **Sample Output**:
+
 ```
 ✅ Created conversation: 9a4d2ae3-e66d-4ea3-b5a0-4e220f75ff66
 
@@ -447,6 +456,7 @@ Stress management involves techniques or methods that help individuals deal with
 ### Manual Testing
 
 1. **Start services**:
+
    ```bash
    docker compose up -d
    ```
@@ -472,10 +482,10 @@ Stress management involves techniques or methods that help individuals deal with
 
 ### Latency Comparison
 
-| Mode | Time to First Token | Total Response Time | User Experience |
-|------|---------------------|---------------------|-----------------|
-| **Regular (Celery)** | 2-5 seconds | 2-5 seconds | Wait → Complete response |
-| **Streaming** | ~300-500ms | 2-5 seconds | Immediate chunks → Progressive display |
+| Mode                 | Time to First Token | Total Response Time | User Experience                        |
+| -------------------- | ------------------- | ------------------- | -------------------------------------- |
+| **Regular (Celery)** | 2-5 seconds         | 2-5 seconds         | Wait → Complete response               |
+| **Streaming**        | ~300-500ms          | 2-5 seconds         | Immediate chunks → Progressive display |
 
 **Key Insight**: While total generation time is the same, streaming provides **immediate feedback** and perceived performance improvement.
 
@@ -511,11 +521,13 @@ OLLAMA_MODEL=qwen2.5:1.5b
 **Symptoms**: Loading spinner, but no text
 
 **Causes**:
+
 1. Nginx buffering enabled
 2. EventStream parsing failed
 3. CORS issues
 
 **Solutions**:
+
 1. Check API response headers: `X-Accel-Buffering: no`
 2. Check browser console for JS errors
 3. Verify streaming endpoint URL matches API base URL
@@ -525,11 +537,13 @@ OLLAMA_MODEL=qwen2.5:1.5b
 **Symptoms**: Partial response, no "done" event
 
 **Causes**:
+
 1. Ollama timeout (default 30s)
 2. Network interruption
 3. Client disconnected
 
 **Solutions**:
+
 1. Increase timeout in `OllamaProvider.generate_stream()`
 2. Check Ollama logs: `docker compose logs ollama`
 3. Add reconnection logic in frontend
@@ -539,11 +553,13 @@ OLLAMA_MODEL=qwen2.5:1.5b
 **Symptoms**: streaming works, but message list doesn't update
 
 **Causes**:
+
 1. DB commit failed
 2. Query invalidation not triggered
 3. Frontend not refreshing
 
 **Solutions**:
+
 1. Check API logs for DB errors
 2. Ensure `queryClient.invalidateQueries()` called in `onDone`
 3. Verify message appears after manual page refresh

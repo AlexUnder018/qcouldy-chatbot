@@ -5,6 +5,7 @@ A modern, full-stack AI chatbot with real-time streaming, FAQ knowledge base (RA
 ## ✨ Features
 
 ### Core Capabilities
+
 - 🤖 **Local LLM**: Powered by Ollama (`qwen2.5:1.5b`) - no API keys needed
 - ⚡ **Real-Time Streaming**: See AI responses appear as they're generated (SSE)
 - 📚 **RAG-lite**: 98 Mental Health FAQ items for contextual responses
@@ -13,6 +14,7 @@ A modern, full-stack AI chatbot with real-time streaming, FAQ knowledge base (RA
 - 🐳 **Docker Compose**: Complete stack with 6 services, one command to start
 
 ### Technical Highlights
+
 - **Backend**: FastAPI + Python 3.12 + SQLAlchemy async + Celery
 - **Frontend**: React 19 + TypeScript + TanStack Query + Tailwind CSS
 - **Database**: PostgreSQL 16 with async operations
@@ -23,6 +25,7 @@ A modern, full-stack AI chatbot with real-time streaming, FAQ knowledge base (RA
 ## 🚀 Quick Start
 
 ### Prerequisites
+
 - Docker & Docker Compose
 - 8GB RAM minimum (for Ollama)
 - Ports 3000, 8000, 5432, 6379, 11434 available
@@ -82,6 +85,7 @@ docker compose exec api pytest tests/ --cov=. --cov-report=html
 ```
 
 **Test Coverage**:
+
 - 46 total tests
 - 35+ passing
 - Coverage: auth, conversations, messages, FAQ, cache, worker idempotency
@@ -151,6 +155,7 @@ docker compose exec api python /app/scripts/test_streaming.py \
 ### Message Flow: Regular vs Streaming
 
 **Regular Mode** (Celery Worker):
+
 ```
 Client → API → Create Messages → Celery Task → Worker → Ollama →DB Update → Polling → Client
                                       ↓
@@ -158,6 +163,7 @@ Client → API → Create Messages → Celery Task → Worker → Ollama →DB U
 ```
 
 **Streaming Mode** (SSE):
+
 ```
 Client → API → Create Messages → FAQ Search → Ollama Stream → Client (real-time)
                                     ↓               ↓
@@ -303,16 +309,16 @@ docker compose exec frontend npm install
 
 ### Current Benchmark (Sprint 4 Complete)
 
-| Metric | Value | Notes |
-|--------|-------|-------|
-| **API Response Time** | <100ms | Health check, auth endpoints |
-| **Message Send** | ~50-100ms | Create user message, queue Celery |
-| **LLM Generation (Regular)** | 2-5s | Depends on message length |
-| **LLM Streaming TTFT** | 300-500ms | Time to first token |
-| **FAQ Search** | <50ms | Keyword search, 98 items |
-| **Cache Hit Rate** | ~70% | Conversation context (120s TTL) |
-| **DB Query Time** | 10-50ms | Async SQLAlchemy + pg indexes |
-| **Celery Task Latency** | 50-200ms | Queue → worker pickup |
+| Metric                       | Value     | Notes                             |
+| ---------------------------- | --------- | --------------------------------- |
+| **API Response Time**        | <100ms    | Health check, auth endpoints      |
+| **Message Send**             | ~50-100ms | Create user message, queue Celery |
+| **LLM Generation (Regular)** | 2-5s      | Depends on message length         |
+| **LLM Streaming TTFT**       | 300-500ms | Time to first token               |
+| **FAQ Search**               | <50ms     | Keyword search, 98 items          |
+| **Cache Hit Rate**           | ~70%      | Conversation context (120s TTL)   |
+| **DB Query Time**            | 10-50ms   | Async SQLAlchemy + pg indexes     |
+| **Celery Task Latency**      | 50-200ms  | Queue → worker pickup             |
 
 ### Load Capacity
 
@@ -324,6 +330,7 @@ docker compose exec frontend npm install
 ## 🛣️ Roadmap
 
 ### Completed ✅
+
 - [x] JWT authentication with role-based access
 - [x] Conversation management (CRUD, user isolation)
 - [x] Message generation via Celery workers
@@ -334,6 +341,7 @@ docker compose exec frontend npm install
 - [x] Complete documentation
 
 ### Future Enhancements 🚀
+
 - [ ] **Multi-turn context pruning** (smart truncation)
 - [ ] **Vector search** (upgrade from keyword to embeddings)
 - [ ] **Rate limiting** (per-user quotas)
@@ -367,6 +375,7 @@ Internal project - proprietary to Qcloudy.
 **Date**: January 2025
 
 **Technologies Used**:
+
 - FastAPI, React, PostgreSQL, Redis, Ollama
 - Docker Compose, Celery, TanStack Query
 - SQLAlchemy, Pydantic v2, Tailwind CSS
