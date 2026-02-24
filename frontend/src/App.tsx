@@ -2,8 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import LoginPage from "@/pages/LoginPage";
-import ConversationsPage from "@/pages/ConversationsPage";
-import ChatPage from "@/pages/ChatPage";
+import MainLayout from "@/pages/MainLayout";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,7 +30,7 @@ function AppRoutes() {
         path="/"
         element={
           <ProtectedRoute>
-            <ConversationsPage />
+            <MainLayout />
           </ProtectedRoute>
         }
       />
@@ -39,7 +38,7 @@ function AppRoutes() {
         path="/chat/:id"
         element={
           <ProtectedRoute>
-            <ChatPage />
+            <MainLayout />
           </ProtectedRoute>
         }
       />

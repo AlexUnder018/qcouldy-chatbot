@@ -19,44 +19,8 @@ router = APIRouter(tags=["messages"])
 logger = logging.getLogger(__name__)
 
 
-@router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED, response_model=SendMessageResponse)
-async def send_message(
-    conversation_id: UUID,
-    body: SendMessageRequest,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Send a message to a conversation."""
-    svc = MessageService(db)
-    # TODO: Verify user owns conversation or has access (if strict ownership needed)
-    # For now, simplistic check in service or relying on middleware/logic.
-    # Ideally service should check ownership.
-    
-    # We can add a quick check here if we want strict ownership enforcement before service call
-    # or let service handle it.
-    
-    message_id = await svc.send_message(conversation_id, body.text)
-    if not message_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
-        
-    return SendMessageResponse(message_id=message_id, status="queued")
-
-
-@router.get("/messages/{message_id}", response_model=MessageResponse)
-async def get_message(
-    message_id: UUID,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Get message details/status."""
-    svc = MessageService(db)
-    message = await svc.get_by_id(message_id)
-    if not message:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
-    
-    # Optional: Check if user owns the conversation this message belongs to.
-    
-    return message
+# Legacy endpoints removed - use streaming endpoint only
+# Old Celery-based message generation is deprecated
 
 
 @router.post("/conversations/{conversation_id}/messages/stream")
@@ -170,10 +134,30 @@ async def send_message_stream(
                 yield f"data: {json.dumps({'type': 'content', 'content': chunk})}\n\n"
                 await asyncio.sleep(0)  # Allow other tasks to run
             
+            # Re-fetch the assistant message to ensure session is valid
+            result = await db.execute(
+                select(Message).where(Message.id == assistant_message.id)
+            )
+            msg = result.scalar_one()
+            
             # Update assistant message with full response
-            assistant_message.content = full_response
-            assistant_message.status = "done"
+            msg.content = full_response
+            msg.status = "done"
             await db.commit()
+            
+            # Auto-generate conversation title from first user message if still "New Chat"
+            result = await db.execute(
+                select(Conversation).where(Conversation.id == conversation_id)
+            )
+            conv = result.scalar_one()
+            if conv.title == "New Chat":
+                # Use first user message as title (truncated to 60 chars)
+                title = body.text.strip()
+                if len(title) > 60:
+                    title = title[:57] + "..."
+                conv.title = title
+                await db.commit()
+                logger.info(f"✅ Auto-generated title for conversation {conversation_id}: {title}")
             
             # Send completion event
             yield f"data: {json.dumps({'type': 'done', 'message_id': str(assistant_message.id)})}\n\n"
@@ -182,10 +166,17 @@ async def send_message_stream(
             
         except Exception as e:
             logger.error(f"❌ Streaming error: {e}")
-            # Update message as failed
-            assistant_message.status = "failed"
-            assistant_message.error = str(e)
-            await db.commit()
+            # Re-fetch and update message as failed
+            try:
+                result = await db.execute(
+                    select(Message).where(Message.id == assistant_message.id)
+                )
+                msg = result.scalar_one()
+                msg.status = "failed"
+                msg.error = str(e)
+                await db.commit()
+            except Exception as db_error:
+                logger.error(f"❌ Failed to update message status: {db_error}")
             
             # Send error event
             yield f"data: {json.dumps({'type': 'error', 'error': str(e)})}\n\n"

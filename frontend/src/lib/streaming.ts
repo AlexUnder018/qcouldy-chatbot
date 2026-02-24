@@ -25,7 +25,8 @@ export async function sendMessageStream(
   accessToken: string,
   callbacks: StreamCallbacks,
 ): Promise<void> {
-  const url = `${import.meta.env.VITE_API_URL || "http://localhost:8000"}/api/conversations/${conversationId}/messages/stream`;
+  // Use relative URL to go through Vite proxy (/api -> backend with prefix removed)
+  const url = `/api/conversations/${conversationId}/messages/stream`;
 
   const response = await fetch(url, {
     method: "POST",

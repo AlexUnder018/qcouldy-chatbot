@@ -26,39 +26,180 @@ A modern, full-stack AI chatbot with real-time streaming, FAQ knowledge base (RA
 
 ### Prerequisites
 
-- Docker & Docker Compose
-- 8GB RAM minimum (for Ollama)
-- Ports 3000, 8000, 5432, 6379, 11434 available
+- **Docker** & **Docker Compose** (v2.0+)
+- **8GB RAM** minimum (for Ollama LLM)
+- **Free Ports**: 3000, 8000, 5432, 6379, 11434
+- **Internet connection** (for initial Docker image downloads)
 
-### 1. Start Services
+### Step 1: Clone & Start Services (3-5 minutes)
 
 ```bash
-# Clone the repository
+# 1. Clone the repository
 git clone https://gitlab.com/qcloudy/intern/chatbot.git
 cd chatbot
 
-# Start all containers
+# 2. Start all 6 services (frontend, api, worker, postgres, redis, ollama)
 docker compose up --build -d
 
-# Load the Ollama model (required on first run)
-docker compose exec api bash /app/scripts/setup_ollama.sh
+# 3. Verify all services are running
+docker compose ps
+
+# Expected output: 6 services with status "Up"
+# ✓ chatbot-frontend-1   Up XX minutes   0.0.0.0:3000->3000/tcp
+# ✓ chatbot-api-1        Up XX minutes   0.0.0.0:8000->8000/tcp
+# ✓ chatbot-worker-1     Up XX minutes
+# ✓ chatbot-postgres-1   Up XX minutes   0.0.0.0:5432->5432/tcp (healthy)
+# ✓ chatbot-redis-1      Up XX minutes   0.0.0.0:6379->6379/tcp (healthy)
+# ✓ chatbot-ollama-1     Up XX minutes   0.0.0.0:11434->11434/tcp
 ```
 
-### 2. Access the Application
+**Troubleshooting**: If any service fails to start:
+```bash
+# View logs for specific service
+docker compose logs api
+docker compose logs ollama
 
-- **Frontend**: http://localhost:3000
-- **API Docs**: http://localhost:8000/docs
-- **Health Check**: http://localhost:8000/health
+# Restart a service
+docker compose restart api
 
-### 3. (Optional) Load FAQ Data
+# Full restart
+docker compose down
+docker compose up -d
+```
+
+### Step 2: Load Ollama Model (2-3 minutes, REQUIRED)
 
 ```bash
-# Load 98 Mental Health FAQ items
+# This downloads and loads the qwen2.5:1.5b model (~1GB)
+docker compose exec api bash /app/scripts/setup_ollama.sh
+
+# Expected output:
+# ✓ Ollama is ready!
+# ✓ Model pulled successfully!
+# ✓ Model qwen2.5:1.5b is available!
+# ✓ Model generation test successful!
+```
+
+**Note**: This step is **required** before chatting. Wait for "Model generation test successful!" before proceeding.
+
+### Step 3: Verify Installation (30 seconds)
+
+```bash
+# Check health of all services
+curl http://localhost:8000/health
+
+# Expected response (all true):
+# {"status":"ok","db":true,"redis":true,"ollama":true}
+
+# If ollama:false, wait 1-2 minutes and try again
+```
+
+**Access Points**:
+- 🌐 **Frontend (Web UI)**: http://localhost:3000
+- 📚 **API Documentation**: http://localhost:8000/docs
+- ⚕️ **Health Check**: http://localhost:8000/health
+
+### Step 4: Create Account & Start Chatting (1 minute)
+
+#### Option A: Web UI (Recommended)
+
+1. **Open**: http://localhost:3000
+2. **Register**: Click "Register" button
+   - Email: `yourname@example.com`
+   - Password: Must have uppercase, digit, special char, 8+ characters
+   - Example: `Test123!pass`
+3. **Create Conversation**: Click "+ New Conversation"
+4. **Send Message**: Type "Hello!" and click Send ⚡
+5. **Watch Streaming**: Text appears in real-time (300-500ms to first token)
+
+**Toggle Streaming**: Click the ⚡ lightning icon next to Send button
+- **Enabled** (default): Real-time streaming, text appears as generated
+- **Disabled**: Regular mode, complete response after 2-5 seconds
+
+#### Option B: API (for testing)
+
+```bash
+# 1. Register
+curl -X POST http://localhost:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"Test123!pass"}'
+
+# Response: {"access_token":"eyJ...", "token_type":"bearer"}
+# Save the access_token
+
+TOKEN="your_access_token_here"
+
+# 2. Create conversation
+CONV_ID=$(curl -s -X POST http://localhost:8000/conversations \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Test Chat"}' | jq -r '.id')
+
+echo "Conversation ID: $CONV_ID"
+
+# 3. Send message with streaming
+curl -N http://localhost:8000/conversations/$CONV_ID/messages/stream \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"text":"Tell me a joke"}'
+
+# You'll see SSE events streaming in real-time:
+# data: {"type":"message_id","message_id":"..."}
+# data: {"type":"content","content":"Why..."}
+# data: {"type":"content","content":" did..."}
+# data: {"type":"done","latency_ms":2341}
+```
+
+### Step 5 (Optional): Load FAQ Data (1 minute)
+
+Load 98 Mental Health FAQ items for enhanced contextual responses:
+
+```bash
+# Load FAQ data
 docker compose exec api python /app/scripts/load_faq.py data/Mental_Health_FAQ.csv
 
-# Verify
+# Expected output:
+# ✅ Loaded 98 FAQ items from data/Mental_Health_FAQ.csv
+
+# Verify FAQ items
 docker compose exec api bash /app/scripts/verify_faq.sh
+
+# Test FAQ integration - ask a mental health question:
+# "What is anxiety?" or "How can I find a therapist?"
+# The bot will use FAQ context in its response
 ```
+
+### Step 6 (Optional): Run Tests (2 minutes)
+
+```bash
+# Run all tests (46 tests)
+docker compose exec api pytest tests/ -v
+
+# Expected: 35+ passing
+# ====== 35 passed, X warnings in XX.XXs ======
+
+# Run specific test categories
+docker compose exec api pytest tests/test_auth.py -v              # Auth tests
+docker compose exec api pytest tests/test_streaming.py -v         # Streaming tests
+docker compose exec api pytest tests/test_faq.py -v               # FAQ tests
+
+# Test streaming manually
+docker compose exec api python /app/scripts/test_streaming.py \
+  --message "Tell me about stress management"
+```
+
+### 🎉 You're Ready!
+
+Your AI ChatBot is now running with:
+- ⚡ **Real-time streaming** responses (default)
+- 📚 **FAQ knowledge base** (if loaded)
+- 🚀 **Redis caching** for faster responses
+- 🔐 **Secure authentication**
+
+**Next Steps**:
+- Read [docs/streaming.md](docs/streaming.md) for streaming details
+- Check [docs/api.md](docs/api.md) for API reference
+- See [GETTING_STARTED.md](GETTING_STARTED.md) for detailed guide
 
 ## 📖 Documentation
 

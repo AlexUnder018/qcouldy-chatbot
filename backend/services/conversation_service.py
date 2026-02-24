@@ -18,6 +18,9 @@ class ConversationService:
 
     async def create(self, owner: User, title: str | None = None) -> Conversation:
         """Create a new conversation for the given user."""
+        # Use default title if none provided
+        if not title:
+            title = "New Chat"
         conv = Conversation(owner_user_id=owner.id, title=title)
         self.db.add(conv)
         await self.db.commit()
