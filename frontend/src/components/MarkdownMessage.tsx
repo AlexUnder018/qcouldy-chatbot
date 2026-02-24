@@ -20,13 +20,13 @@ export default function MarkdownMessage({ content, isUser = false }: MarkdownMes
   };
 
   return (
-    <ReactMarkdown
-      className="prose prose-sm dark:prose-invert max-w-none"
-      components={{
-        // Paragraph
-        p: ({ children }) => (
-          <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>
-        ),
+    <div className="prose prose-sm dark:prose-invert max-w-none">
+      <ReactMarkdown
+        components={{
+          // Paragraph
+          p: ({ children }) => (
+            <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>
+          ),
         // Inline code
         code: ({ inline, className, children, ...props }: any) => {
           const match = /language-(\w+)/.exec(className || "");
@@ -161,5 +161,6 @@ export default function MarkdownMessage({ content, isUser = false }: MarkdownMes
     >
       {content}
     </ReactMarkdown>
+    </div>
   );
 }
